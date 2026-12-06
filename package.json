@@ -64,6 +64,7 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "test": "swiftc -parse-as-library -O swift/Sources/BentoWindowAX/Core.swift tests/PropertyTests.swift -o /tmp/bento-prop-tests && /tmp/bento-prop-tests && rm -f /tmp/bento-prop-tests",
     "publish": "npx @raycast/api@latest publish"
   }
 }
