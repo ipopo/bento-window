@@ -64,7 +64,7 @@ private func groupByPid<T>(_ items: [T], _ pid: (T) -> Int) -> [(pid: Int, items
   return order.map { ($0, map[$0]!) }
 }
 
-// 跨 pid 并发探测，并把已匹配的 AXUIElement 与 app 句柄直接留在内存复用
+// Probe each PID concurrently and retain matched AXUIElement and app handles for reuse.
 private func probeConcurrent(_ candidates: [WinInfo]) -> (wins: [WinInfo], handles: [String: AXUIElement], apps: [Int: AXUIElement]) {
   let groups = groupByPid(candidates, \.pid)
   let state = Locked<(ids: Set<String>, handles: [String: AXUIElement], apps: [Int: AXUIElement])>(([], [:], [:]))

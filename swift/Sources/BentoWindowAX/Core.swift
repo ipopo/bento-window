@@ -98,7 +98,7 @@ func snapshotCacheKey(scope: String, screenId: String, app: String?) -> String {
   scope == "all" ? "original-bounds:all:\(screenId)" : "original-bounds:app:\(screenId):\((app ?? "").lowercased())"
 }
 
-// 精确最小权最大基数匹配：消除贪心按最短边锁定导致的丢窗反例（规模 >12 时回退贪心兜底）
+// Exact minimum-weight maximum-cardinality matching (falls back to greedy when count > 12).
 func matchGroup(_ group: [Rect], _ ax: [(rect: Rect, eligible: Bool)], tolerance: Double = matchTolerance) -> [Int: Int] {
   var adj = Array(repeating: [(i: Int, d: Double)](), count: group.count)
   for (g, m) in group.enumerated() {

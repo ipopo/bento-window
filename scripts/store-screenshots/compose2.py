@@ -1,4 +1,5 @@
 # 合成对比图 v3: Sonoma 壁纸 + 双屏 + icon + chevron, 苹果风
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 W, H = 2000, 1250
@@ -96,7 +97,7 @@ place_screen(bg, right, RIGHT_X, SCR_Y)
 # ---- 中间: icon(无底板, 带自身轮廓投影) + 细 chevron ----
 ax, ay = W // 2, H // 2
 ICON = 168
-icon = Image.open("/Users/popo/Downloads/Code/gemini/bento-window/assets/extension-icon.png").convert("RGBA")
+icon = Image.open(Path(__file__).resolve().parents[2] / "assets/extension-icon.png").convert("RGBA")
 icon = icon.resize((ICON, ICON), Image.LANCZOS)
 ix, iy = ax - ICON // 2, ay - ICON - 24
 sil = Image.new("RGBA", bg.size, (0, 0, 0, 0))

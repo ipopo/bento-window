@@ -1,6 +1,6 @@
 import Foundation
 
-// 确定性 SplitMix64 PRNG：失败时输出 seed 可 100% 复现
+// Deterministic SplitMix64 PRNG so any failure is reproducible from its seed.
 struct Rng {
   var state: UInt64
   mutating func next() -> UInt64 {
@@ -57,8 +57,8 @@ struct PropertyTestRunner {
     let baseSeed = UInt64(ProcessInfo.processInfo.environment["BENTO_TEST_SEED"] ?? "20261206") ?? 20261206
     print("Running Bento Window property tests (seed=\(baseSeed))...")
 
-    // P1: 边缘取整无缝无重叠（修过 1512px / 2304px 细缝与 1px 重叠）
-    prop("P1 像素边缘取整：零重叠、精确 gap、gap=0 面积守恒", trials: 600, seed: baseSeed ^ 1) { rng, _ in
+    // P1: Edge rounding prevents hairline gaps and 1px overlaps.
+    prop("P1 pixel edge rounding: zero overlap, exact gaps, area conservation at gap=0", trials: 600, seed: baseSeed ^ 1) { rng, _ in
       let w = Double(rng.int(400...5120))
       let h = Double(rng.int(400...3200))
       let ox = Double(rng.int(-2000...2000))
@@ -88,8 +88,8 @@ struct PropertyTestRunner {
       return true
     }
 
-    // P2: 竖屏自动转置与阅读序重编号（修过竖屏细长条与槽位乱序）
-    prop("P2 布局选择最优性 & 阅读序编号单调性", trials: 500, seed: baseSeed ^ 2) { rng, _ in
+    // P2: Portrait transpose optimality and reading-order renumbering.
+    prop("P2 layout selection optimality & monotonic reading-order numbering", trials: 500, seed: baseSeed ^ 2) { rng, _ in
       let w = Double(rng.int(500...4000))
       let h = Double(rng.int(500...4000))
       let count = rng.int(1...10)
@@ -108,9 +108,9 @@ struct PropertyTestRunner {
         && check(chosenSet == Set(1...count), "chosen slots broken: \(chosenSet)")
     }
 
-    // P3: 5 窗 50/50 比例不变量（修过 3 等列导致大窗过窄）
-    prop("P3 5 窗横屏左侧 2×2 占 50%、右侧大窗占 50%", trials: 300, seed: baseSeed ^ 3) { rng, _ in
-      let w = Double(rng.int(1200...5120) / 4 * 4)  // 4 的倍数保证精确整除
+    // P3: 5-window 50/50 split invariant.
+    prop("P3 5-window landscape grid: left 2x2 is 50%, right main tile is 50%", trials: 300, seed: baseSeed ^ 3) { rng, _ in
+      let w = Double(rng.int(1200...5120) / 4 * 4)  // Multiple of 4 for exact integer division.
       let h = Double(rng.int(700...2000) / 2 * 2)
       if w / h < 1.3 { return true }
       let area = Rect(x: 0, y: 0, width: w, height: h)
@@ -121,22 +121,22 @@ struct PropertyTestRunner {
         && check(frames[0].rect.width == w / 4 && frames[0].rect.height == h / 2, "small tile not 1/4x1/2")
     }
 
-    // P4: screenOf 最大重叠面积（修过窗口底边悬空中心落死区错配主屏）
-    prop("P4 screenOf 悬空窗口永远归属最大重叠面积屏幕", trials: 500, seed: baseSeed ^ 4) { rng, _ in
+    // P4: screenOf picks the display with the largest overlapping area.
+    prop("P4 screenOf assigns overhanging windows to max-overlap display", trials: 500, seed: baseSeed ^ 4) { rng, _ in
       let s1 = ScreenInfo(id: "1", frame: Rect(x: 0, y: 0, width: 1512, height: 982), visible: Rect(x: 0, y: 33, width: 1512, height: 949))
       let s2 = ScreenInfo(id: "2", frame: Rect(x: 1512, y: -400, width: 1296, height: 2304), visible: Rect(x: 1512, y: -370, width: 1296, height: 2274))
       let screens = [s1, s2]
-      // 故意生成大量在竖屏 s2 底边外悬空的窗口（中心在屏幕外，但与 s2 有重叠）
+      // Generate windows hanging past the bottom edge of portrait display s2 (center outside frame, still overlapping s2).
       let winH = Double(rng.int(300...1000))
       let overlapH = Double(rng.int(20...Int(winH)))
       let r = Rect(x: Double(rng.int(1520...2200)), y: 1904 - overlapH, width: Double(rng.int(200...600)), height: winH)
       return check(screenOf(r, screens: screens)?.id == "2", "hanging window on s2 misattributed")
     }
 
-    // P5: 层叠窗口精确匹配 + 贪心反例验证（修过 20px cascade 错配与贪心丢窗反例）
-    prop("P5 层叠窗口精确最小权最大基数匹配（含贪心反例）", trials: 500, seed: baseSeed ^ 5) { rng, t in
+    // P5: Exact minimum-weight maximum-cardinality matching for cascaded windows.
+    prop("P5 exact matching for cascaded windows (including greedy counterexample)", trials: 500, seed: baseSeed ^ 5) { rng, t in
       if t == 0 {
-        // 显式验证贪心反例：CG=[0, 35], AX=[30, 70]（贪心先锁 35↔30 会丢掉 0）
+        // Explicit greedy counterexample: CG=[0, 35], AX=[30, 70] (greedy locks 35<->30 and drops 0).
         let cg = [Rect(x: 0, y: 0, width: 500, height: 400), Rect(x: 35, y: 0, width: 500, height: 400)]
         let ax = [(Rect(x: 30, y: 0, width: 500, height: 400), true), (Rect(x: 70, y: 0, width: 500, height: 400), true)]
         let m = matchGroup(cg, ax)
@@ -144,7 +144,7 @@ struct PropertyTestRunner {
       }
       let n = rng.int(2...8)
       let baseX = Double(rng.int(0...1000)), baseY = Double(rng.int(0...600))
-      // 20px cascade 偏移（小于容差 40）+ 微小噪声（±3px）
+      // 20px cascade offset (< 40px tolerance) plus small jitter (±3px).
       let cg = (0..<n).map { i in Rect(x: baseX + Double(i * 20), y: baseY + Double(i * 20), width: 600, height: 400) }
       var perm = Array(0..<n)
       rng.shuffle(&perm)
@@ -160,14 +160,14 @@ struct PropertyTestRunner {
       return true
     }
 
-    // P6: 飞书 WatermarkWidget 不可平铺覆盖层隔离
-    prop("P6 同坐标不可平铺覆盖层永不被选中", trials: 400, seed: baseSeed ^ 6) { rng, _ in
+    // P6: Ineligible same-bounds overlays are never matched.
+    prop("P6 same-bounds ineligible overlay is never selected", trials: 400, seed: baseSeed ^ 6) { rng, _ in
       let n = rng.int(1...6)
       let cg = (0..<n).map { i in Rect(x: Double(i * 100), y: 100, width: 800, height: 600) }
       var ax: [(Rect, Bool)] = []
       var eligibleIndices = Set<Int>()
       for r in cg {
-        // 先放一个 0 距离的不可平铺覆盖层，再放真正可平铺的主窗
+        // Place an ineligible zero-distance overlay ahead of the real tileable window.
         ax.append((r, false))
         eligibleIndices.insert(ax.count)
         ax.append((r, true))
@@ -177,35 +177,35 @@ struct PropertyTestRunner {
       return m.values.allSatisfy { eligibleIndices.contains($0) }
     }
 
-    // P7: 同 pid 同坐标多 CG 窗口（飞书 69331/69334）随机打乱顺序仍输出恒定主窗 id
-    prop("P7 同坐标多 CG 窗口按 id 排序后输出恒定", trials: 400, seed: baseSeed ^ 7) { rng, _ in
-      let rect = Rect(x: 748, y: -1410, width: 1280, height: 1410)
+    // P7: Same-PID same-bounds CG windows sort deterministically by ID.
+    prop("P7 same-bounds CG windows yield deterministic ID after sorting", trials: 400, seed: baseSeed ^ 7) { rng, _ in
+      let rect = Rect(x: 100, y: 100, width: 1280, height: 900)
       var cgs = [
-        WinInfo(id: "69331", pid: 13015, appName: "飞书", rect: rect),
-        WinInfo(id: "69334", pid: 13015, appName: "飞书", rect: rect),
-        WinInfo(id: "69340", pid: 13015, appName: "飞书", rect: rect),
+        WinInfo(id: "1001", pid: 4200, appName: "ChatApp", rect: rect),
+        WinInfo(id: "1002", pid: 4200, appName: "ChatApp", rect: rect),
+        WinInfo(id: "1003", pid: 4200, appName: "ChatApp", rect: rect),
       ]
       rng.shuffle(&cgs)
       let sorted = cgs.sorted { (Int($0.id) ?? 0) < (Int($1.id) ?? 0) }
       let m = matchGroup(sorted.map(\.rect), [(rect, true)])
-      return check(m.count == 1 && sorted[m.keys.first!].id == "69331", "unstable id chosen")
+      return check(m.count == 1 && sorted[m.keys.first!].id == "1001", "unstable id chosen")
     }
 
-    // P8: Dia/Chromium 移窗回读复核（最小宽度钳制不误报，原地未动必报错）
-    prop("P8 Dia/Chromium 回读校验：入槽+移动判成功，未动判失败", trials: 400, seed: baseSeed ^ 8) { rng, _ in
+    // P8: Readback verification for minimum-width clamped windows (e.g. Chromium-based browsers).
+    prop("P8 readback verification: clamped move succeeds, unmoved fails", trials: 400, seed: baseSeed ^ 8) { rng, _ in
       let from = Rect(x: Double(rng.int(-500...500)), y: Double(rng.int(-500...500)), width: 1280, height: 1410)
       let target = Rect(x: from.x + Double(rng.int(100...800)), y: from.y, width: 360, height: 705)
-      // 模拟被最小宽度 500px 钳住但位置已精准入槽且报错码 -25204
+      // Clamped to min-width 500px while reaching target position with AX error -25204.
       let clamped = Rect(x: target.x + rng.double(-5, 5), y: target.y + rng.double(-5, 5), width: 500, height: 705)
       let okClamped = verifySetResult(from: from, target: target, actual: clamped, errCode: -25204)
-      // 模拟完全未移动且报错码 -25204
+      // Unmoved window with AX error -25204 must report failure.
       let failUnmoved = !verifySetResult(from: from, target: target, actual: from, errCode: -25204)
       let failNil = !verifySetResult(from: from, target: target, actual: nil, errCode: -25204)
       return check(okClamped && failUnmoved && failNil, "verifySetResult invariant broken")
     }
 
-    // P9: Position-Aware Toggle 状态机 & 多屏隔离 & TTL 过期
-    prop("P9 Toggle 状态机（完整还原 / 拖乱保留原位再还原 / 双屏隔离 / TTL）", trials: 300, seed: baseSeed ^ 9) { rng, _ in
+    // P9: Position-aware toggle state machine, per-display isolation, and TTL expiration.
+    prop("P9 toggle state machine (restore / disturbed re-tile / display isolation / TTL)", trials: 300, seed: baseSeed ^ 9) { rng, _ in
       let s1 = ScreenInfo(id: "1", frame: Rect(x: 0, y: 0, width: 2560, height: 1440), visible: Rect(x: 0, y: 30, width: 2560, height: 1410))
       let s2 = ScreenInfo(id: "2", frame: Rect(x: 2560, y: 0, width: 1512, height: 982), visible: Rect(x: 2560, y: 33, width: 1512, height: 949))
       let n = rng.int(2...8)
@@ -214,16 +214,16 @@ struct PropertyTestRunner {
       }
       var snaps: [String: Snapshot] = [:]
       let t0 = 1_000_000.0
-      // 1) 首次平铺
+      // 1) Initial tile pass.
       let p1 = planAction(scope: "all", screen: s1, targetAppName: nil, tileable: origWins, gap: 0, snapshots: snaps, nowMs: t0)
       guard check(!p1.isRestore && p1.moves.count == n, "first pass must tile") else { return false }
       let tiledBounds = p1.moves.map { w, t in Bounds(id: w.id, x: t.x, y: t.y, width: t.width, height: t.height) }
       snaps[p1.cacheKey] = Snapshot(savedAt: t0, ids: p1.ids, windows: p1.originals, tiled: tiledBounds)
-      // 同时写入另一块屏 s2 快照，验证互不干扰
+      // Verify per-display snapshot keys do not collide.
       let k2 = snapshotCacheKey(scope: "all", screenId: s2.id, app: nil)
       guard check(p1.cacheKey != k2, "screen cache keys collided") else { return false }
 
-      // 2) 容差内字符格抖动（≤30px）→ 必须命中 Restore 且还原回 origWins
+      // 2) Small jitter within tolerance (<=30px) must trigger restore to origWins.
       let jittered = p1.moves.map { w, t in
         WinInfo(id: w.id, pid: w.pid, appName: w.appName, rect: Rect(x: t.x + rng.double(-20, 20), y: t.y + rng.double(-20, 20), width: t.width, height: t.height))
       }
@@ -234,19 +234,19 @@ struct PropertyTestRunner {
         guard check(origById[w.id] == target, "restore target mismatch") else { return false }
       }
 
-      // 3) 拖乱第 1 个窗口（偏移 120px > 30）→ 必须走 Re-tile 且保留最初的 originals
+      // 3) Dragging a window out of place (>30px) must re-tile while preserving originals.
       var disturbed = jittered
       disturbed[0] = WinInfo(id: disturbed[0].id, pid: disturbed[0].pid, appName: disturbed[0].appName, rect: Rect(x: disturbed[0].rect.x + 120, y: disturbed[0].rect.y, width: disturbed[0].rect.width, height: disturbed[0].rect.height))
       let pRetile = planAction(scope: "all", screen: s1, targetAppName: nil, tileable: disturbed, gap: 0, snapshots: snaps, nowMs: t0 + 10_000)
       guard check(!pRetile.isRestore && pRetile.originals == p1.originals, "disturbed re-tile lost original bounds") else { return false }
 
-      // 4) 超过 12h TTL → 过期不再 Restore
+      // 4) Past 12h TTL, snapshot expires and no longer restores.
       let pExpired = planAction(scope: "all", screen: s1, targetAppName: nil, tileable: jittered, gap: 0, snapshots: snaps, nowMs: t0 + snapshotTtlMs + 1)
       return check(!pExpired.isRestore, "expired snapshot should not restore")
     }
 
-    // P10: 超大 gap 安全降级 & >10 窗截断计数
-    prop("P10 超大 gap 安全降级 & >10 窗截断计数准确", trials: 300, seed: baseSeed ^ 10) { rng, _ in
+    // P10: Excessive gap fails safely and >10 window truncation reports exact extra count.
+    prop("P10 oversized gap fails safely & >10 window truncation count is exact", trials: 300, seed: baseSeed ^ 10) { rng, _ in
       let s = ScreenInfo(id: "1", frame: Rect(x: 0, y: 0, width: 1200, height: 800), visible: Rect(x: 0, y: 30, width: 1200, height: 770))
       let total = rng.int(11...18)
       let wins = (1...total).map { i in WinInfo(id: "\(i)", pid: i, appName: "A", rect: Rect(x: 0, y: 30, width: 400, height: 400)) }
@@ -256,14 +256,14 @@ struct PropertyTestRunner {
         && check(pBigGap.moves.isEmpty && pBigGap.errorHud != nil, "huge gap must fail safely")
     }
 
-    // 反例可执行验证（证明我们识别出的真实隐式不变量边界）
-    prop("C2/C3 反例验证：近方形横屏(1.0<W/H<1.2)转置 & 窗口减少时快照失效", trials: 1, seed: baseSeed ^ 11) { _, _ in
-      // 反例 C2: 1100×1000 是横屏(W>H)，但 W/H=1.1 < TILE_ASPECT(1.2)，layoutFor(2) 仍会选择转置 [[1],[2]]
+    // Boundary behavior checks for near-square displays and window-set changes.
+    prop("C2/C3 boundary checks: near-square landscape transpose & snapshot invalidation on close", trials: 1, seed: baseSeed ^ 11) { _, _ in
+      // C2: 1100x1000 is slightly landscape (W/H=1.1 < tileAspect=1.2), so layoutFor(2) transposes to [[1],[2]].
       let nearSquareLandscape = Rect(x: 0, y: 0, width: 1100, height: 1000)
       let g2 = layoutFor(2, area: nearSquareLandscape, gap: 0)
       let c2Confirmed = (g2 == [[1], [2]])
 
-      // 反例 C3: 平铺 3 窗后关闭 1 窗，snapshot.ids != currentIds 导致失去还原能力
+      // C3: Closing 1 of 3 tiled windows changes the window ID set and invalidates restore.
       let s = ScreenInfo(id: "1", frame: Rect(x: 0, y: 0, width: 1600, height: 1000), visible: Rect(x: 0, y: 0, width: 1600, height: 1000))
       let w3 = (1...3).map { i in WinInfo(id: "\(i)", pid: i, appName: "A", rect: Rect(x: 0, y: 0, width: 500, height: 500)) }
       let p1 = planAction(scope: "all", screen: s, targetAppName: nil, tileable: w3, gap: 0, snapshots: [:], nowMs: 100)

@@ -1,5 +1,6 @@
 # 商店截图合成 v5: 单面板范式(通过 Raycast metadata 校验器)
 # 用法: python3 compose_final.py  → 输出 bento-store-hero.png / bento-store-1.png
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 W, H = 2000, 1250
@@ -88,7 +89,7 @@ for i, src in enumerate(srcs):
     p.alpha_composite(tile(src, cw, ch, 10), (x, y))
 
 ICON = 132
-icon = Image.open("/Users/popo/Downloads/Code/gemini/bento-window/assets/extension-icon.png").convert("RGBA")
+icon = Image.open(Path(__file__).resolve().parents[2] / "assets/extension-icon.png").convert("RGBA")
 icon = icon.resize((ICON, ICON), Image.LANCZOS)
 # icon+chevron 作为一组: 水平居中于乱窗口区(右缘约 722)与网格(gx=890)的间隙, 垂直对齐面板中轴
 GROUP_CX = 806
