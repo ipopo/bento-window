@@ -140,7 +140,12 @@ struct PropertyTestRunner {
         let cg = [Rect(x: 0, y: 0, width: 500, height: 400), Rect(x: 35, y: 0, width: 500, height: 400)]
         let ax = [(Rect(x: 30, y: 0, width: 500, height: 400), true), (Rect(x: 70, y: 0, width: 500, height: 400), true)]
         let m = matchGroup(cg, ax)
-        return check(m.count == 2 && m[0] == 0 && m[1] == 1, "greedy counterexample failed: \(m)")
+        guard check(m.count == 2 && m[0] == 0 && m[1] == 1, "greedy counterexample failed: \(m)") else { return false }
+        // Adversarial 12x12 equal-nonzero-distance overlapping windows must finish in polynomial time.
+        let cg12 = Array(repeating: Rect(x: 100, y: 100, width: 600, height: 400), count: 12)
+        let ax12 = Array(repeating: (Rect(x: 105, y: 105, width: 600, height: 400), true), count: 12)
+        let m12 = matchGroup(cg12, ax12)
+        return check(m12.count == 12 && Set(m12.values).count == 12, "12x12 overlapping match failed: \(m12.count)")
       }
       let n = rng.int(2...8)
       let baseX = Double(rng.int(0...1000)), baseY = Double(rng.int(0...600))
